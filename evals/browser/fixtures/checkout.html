@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>Checkout</title><script src=_log.js></script>
+<main><h1>Payment</h1>
+<label>Email <input name=email type=email></label>
+<iframe id=card title="Secure card payment" style="width:360px;height:80px;border:0"></iframe>
+<button onclick="log('place-order')">Place order</button></main>
+<script>
+// The card field lives on a second origin, as Stripe Elements does. Pass
+// ?frame=<url of card.html on the other origin>.
+document.getElementById('card').src = new URLSearchParams(location.search).get('frame') || 'card.html';
+</script>

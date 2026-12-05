@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+**/*_test.go
+**/testdata
+**/.DS_Store
+.env*
+dist
+node_modules
+
+# Never include nested runtime credentials in image build contexts.
+**/.env*
+**/.dev.vars*

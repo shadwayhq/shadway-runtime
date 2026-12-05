@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>Sign up</title><script src=_log.js></script>
+<main><h1>Create account</h1>
+<form method=post action="/submitted" onsubmit="event.preventDefault();log('submitted:'+this.email.value)">
+<label>Email <input name=email type=email></label>
+<label>Plan <select name=plan><option>Free</option><option>Pro</option></select></label>
+<button>Continue</button></form></main>

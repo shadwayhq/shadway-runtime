@@ -1,0 +1,13 @@
+Case understanding:
+
+Open questions:
+- [iss_1] response_received: "Do I personally owe $7,401.49?" (asked of cpt_nelson)
+  ! cpt_nelson replied but has not answered this question
+- [iss_2] answered: "Was my scholarship reversed?" (asked of cpt_finaid)
+
+What is believed, and how strongly:
+- [asr_1] (established) The registration agreement has no express repayment clause [contractual_term]
+- [asr_2] (disputed) The balance owed is $7,401.49 [account_state]
+
+Still to find out:
+- Find UIC's withdrawal and clawback policy (looking for evidence against a current belief)

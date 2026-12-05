@@ -1,0 +1,13 @@
+# macOS Finder metadata. Never belongs in the repo.
+.DS_Store
+
+# Local environment files: real connection strings and secrets. Each module
+# commits only its own .env.example.
+.env
+.env.local
+
+# Local builds of shadwayd (go build -o bin/shadwayd).
+bin/
+
+# browserd's npm dependencies; package-lock.json is committed.
+node_modules/

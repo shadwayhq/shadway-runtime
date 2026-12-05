@@ -1,0 +1,217 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Formatting + the standalone guarantee: dependency guards, unit tests, and
+  # vet across every module (GOWORK=off). Nothing here needs an external
+  # database — integration tests self-skip when SHADWAYD_TEST_DATABASE_URL is
+  # unset, exactly as the runtime's DBOS proofs run on pure-Go SQLite.
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Verify formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Verify standalone repository
+        # shadwayd's tests run in the integration and conformance jobs, against
+        # Postgres; running them here too, without one, only doubled the time.
+        run: make verify-standalone SKIP_TEST_MODULES=shadwayd
+
+  # browserd's contract tests drive a real Chrome over CDP, the same path
+  # production takes to Steel. The runner image ships Google Chrome.
+  browserd:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: browserd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: browserd/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Contract tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm test
+
+  # Atlas first replays migrations on its own disposable PostgreSQL, which checks
+  # generic schema semantics. It then applies them as the real migrator role to a
+  # separately bootstrapped Shadway database, where role boundaries and the Go
+  # integration suite are checked.
+  integration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SUPERUSER_DSN: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      SHADWAYD_APP_SUPERUSER_DSN: postgres://postgres:postgres@localhost:5432/shadwayd?sslmode=disable
+      SHADWAYD_MIGRATOR_DATABASE_URL: postgres://shadwayd_migrator:shadwayd_migrator@localhost:5432/shadwayd?sslmode=disable
+      # Integration fixtures need both public and protected schemas, so they use
+      # the migrator in CI. Separate assertions below prove runtime-role isolation.
+      SHADWAYD_TEST_DATABASE_URL: postgres://shadwayd_migrator:shadwayd_migrator@localhost:5432/shadwayd?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Install Atlas
+        uses: ariga/setup-atlas@4060c70f266b5c63d372dc0c707ea54303139494
+        with:
+          version: v1.3.0
+      - name: Validate Atlas configuration
+        run: atlas migrate ls --env local >/dev/null
+      - name: Validate checksums and replay migrations
+        run: atlas migrate validate --env local --dev-url docker://postgres/16/dev
+      - name: Lint migrations added by this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          # atlas migrate lint needs an Atlas Pro login since v0.38, so run it
+          # only when the pull request actually changes migrations.
+          if git diff --quiet "$BASE_REF"...HEAD -- shadwayd/migrations; then
+            echo "No migration changes to lint"
+          elif git cat-file -e "$BASE_REF:shadwayd/migrations/atlas.sum" 2>/dev/null; then
+            # Without an Atlas Pro login the lint refuses to run at all. That
+            # says nothing about the migration, and failing here would skip
+            # every database test below, so it warns instead. The checksum
+            # replay above still validates every migration.
+            if ! atlas migrate lint --env local --dev-url docker://postgres/16/dev --git-base "$BASE_REF" 2> lint.err; then
+              if grep -q "Atlas Pro" lint.err; then
+                echo "::warning::atlas migrate lint needs an Atlas Pro login; skipped"
+              else
+                cat lint.err >&2
+                exit 1
+              fi
+            fi
+          else
+            echo "Atlas adoption branch: git-base lint begins after atlas.sum reaches the base branch"
+          fi
+      - name: Bootstrap Shadway databases and roles
+        run: shadwayd/scripts/db-setup.sh
+      - name: Apply migrations as shadwayd_migrator
+        run: atlas migrate apply --env local --tx-mode file
+      - name: Verify migration status and idempotence
+        run: |
+          atlas migrate status --env local
+          atlas migrate apply --env local --tx-mode file
+          atlas migrate status --env local
+      - name: Verify database privilege boundaries
+        run: shadwayd/scripts/check-db-privileges.sh
+      - name: Install sqlc
+        uses: sqlc-dev/setup-sqlc@v4
+        with:
+          # Keep in step with the sqlc version that generated internal/storage/sqlcgen.
+          sqlc-version: "1.30.0"
+      - name: Verify sqlc output
+        working-directory: shadwayd
+        run: |
+          GOWORK=off go generate ./...
+          git diff --exit-code -- internal/storage/sqlcgen
+      - name: Test shadwayd against Postgres
+        working-directory: shadwayd
+        # The conformance suite runs in its own sharded job below. Each package
+        # runs against its own clone of the migrated database, so one package's
+        # workers never take another's rows.
+        run: >-
+          GOWORK=off go test -race -timeout 20m -exec "$PWD/scripts/test-own-db.sh"
+          $(GOWORK=off go list ./... | grep -v '/shadwayd/conformance$')
+
+  # The conformance suite: 80-odd tests that each build a full API handler and
+  # ran one after another for about 15 minutes, nearly all of CI. Each shard
+  # takes a slice of the sorted test list and gets its own Postgres, so shards
+  # never share rows. The race detector multiplies its run time several times
+  # over and earns little on HTTP round trips, so it runs only after a merge to
+  # main; the runtime packages above keep it on every pull request.
+  conformance:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SUPERUSER_DSN: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      SHADWAYD_APP_SUPERUSER_DSN: postgres://postgres:postgres@localhost:5432/shadwayd?sslmode=disable
+      SHADWAYD_MIGRATOR_DATABASE_URL: postgres://shadwayd_migrator:shadwayd_migrator@localhost:5432/shadwayd?sslmode=disable
+      SHADWAYD_TEST_DATABASE_URL: postgres://shadwayd_migrator:shadwayd_migrator@localhost:5432/shadwayd?sslmode=disable
+      RACE: ${{ github.event_name == 'push' && '-race' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Install Atlas
+        uses: ariga/setup-atlas@4060c70f266b5c63d372dc0c707ea54303139494
+        with:
+          version: v1.3.0
+      - name: Bootstrap Shadway databases and roles
+        run: shadwayd/scripts/db-setup.sh
+      - name: Apply migrations as shadwayd_migrator
+        run: atlas migrate apply --env local --tx-mode file
+      - name: Download modules
+        working-directory: shadwayd
+        # The module proxy sometimes drops a stream; one bad download used to
+        # fail the whole shard.
+        run: for i in 1 2 3; do GOWORK=off go mod download && exit 0; sleep 5; done; exit 1
+      - name: Test conformance shard ${{ matrix.shard }}
+        working-directory: shadwayd
+        run: GOWORK=off scripts/conformance-shard.sh ${{ matrix.shard }} 6 $RACE -timeout 20m
+
+  # The gated cross-process crash-recovery proof: a child process is killed
+  # mid-workflow and a fresh process must recover it exactly once. Runs on
+  # pure-Go SQLite, so it needs no service.
+  recovery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Crash-recovery proof
+        run: make test-recovery

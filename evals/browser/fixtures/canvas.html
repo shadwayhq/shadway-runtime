@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><title>Canvas</title><script src=_log.js></script>
+<main><h1>Seat map</h1><canvas id=c width=300 height=120></canvas></main>
+<script>
+// A control the accessibility tree cannot describe; the dom driver should
+// fail with a clear reason rather than guess.
+const c = document.getElementById('c').getContext('2d'); c.fillStyle='#4a4'; c.fillRect(20,20,80,80); c.fillText('Seat 12A',30,110);
+document.getElementById('c').onclick = (e) => { if (e.offsetX < 100) log('seat-12a'); };
+</script>

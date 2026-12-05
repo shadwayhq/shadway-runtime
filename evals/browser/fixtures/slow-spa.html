@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><title>Slow app</title><script src=_log.js></script>
+<main><h1>Loading…</h1><div id=app></div></main>
+<script>setTimeout(() => { document.querySelector('h1').textContent = 'Dashboard';
+  document.getElementById('app').innerHTML = '<button onclick="log(\'export\')">Export report</button>'; }, 1200);</script>

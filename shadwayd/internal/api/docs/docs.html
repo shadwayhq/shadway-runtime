@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" class="dark-mode">
+  <head>
+    <title>Shadway API Reference</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Shadway API reference: durable autonomous work, governed by explicit authority." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet" />
+    <style>
+      /*
+       * Shadway theme. Dark-first: the durable, governed-authority tone reads as a
+       * deep slate ground with a warm ochre accent, the color of a seal on a ledger.
+       * theme:'none' in the config disables Scalar's presets so these variables win
+       * outright. Both palettes are defined so the light toggle stays coherent.
+       */
+      :root {
+        --scalar-font: 'Inter', system-ui, -apple-system, sans-serif;
+        --scalar-font-code: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+        --scalar-radius: 6px;
+        --scalar-radius-lg: 8px;
+        --scalar-border-width: 1px;
+      }
+
+      .dark-mode {
+        --scalar-color-1: rgba(237, 235, 230, 0.92);
+        --scalar-color-2: rgba(237, 235, 230, 0.58);
+        --scalar-color-3: rgba(237, 235, 230, 0.36);
+        --scalar-color-accent: #d9a441;
+        --scalar-background-1: #14161a;
+        --scalar-background-2: #191c21;
+        --scalar-background-3: #21252c;
+        --scalar-background-accent: rgba(217, 164, 65, 0.12);
+        --scalar-border-color: rgba(237, 235, 230, 0.10);
+
+        --scalar-color-green: #6bbf8a;
+        --scalar-color-red: #d97066;
+        --scalar-color-yellow: #d9a441;
+        --scalar-color-blue: #6fa8dc;
+        --scalar-color-orange: #d98a4b;
+        --scalar-color-purple: #a88ad9;
+      }
+
+      .light-mode {
+        --scalar-color-1: #1a1c20;
+        --scalar-color-2: rgba(26, 28, 32, 0.62);
+        --scalar-color-3: rgba(26, 28, 32, 0.40);
+        --scalar-color-accent: #a6741a;
+        --scalar-background-1: #faf9f6;
+        --scalar-background-2: #f2f0ea;
+        --scalar-background-3: #e9e6dd;
+        --scalar-background-accent: rgba(166, 116, 26, 0.10);
+        --scalar-border-color: rgba(26, 28, 32, 0.10);
+
+        --scalar-color-green: #3f8f5f;
+        --scalar-color-red: #c0392b;
+        --scalar-color-yellow: #a6741a;
+        --scalar-color-blue: #2b6cb0;
+        --scalar-color-orange: #b5651d;
+        --scalar-color-purple: #7a5cc0;
+      }
+
+      /* Sidebar: quieter ground, accent only on the active row. */
+      .dark-mode .sidebar,
+      .light-mode .sidebar {
+        --scalar-sidebar-background-1: var(--scalar-background-2);
+        --scalar-sidebar-item-hover-color: var(--scalar-color-1);
+        --scalar-sidebar-item-hover-background: var(--scalar-background-3);
+        --scalar-sidebar-item-active-background: var(--scalar-background-accent);
+        --scalar-sidebar-color-active: var(--scalar-color-accent);
+        --scalar-sidebar-border-color: var(--scalar-border-color);
+        --scalar-sidebar-color-1: var(--scalar-color-1);
+        --scalar-sidebar-color-2: var(--scalar-color-2);
+        --scalar-sidebar-search-background: var(--scalar-background-1);
+        --scalar-sidebar-search-border-color: var(--scalar-border-color);
+        --scalar-sidebar-search-color: var(--scalar-color-3);
+      }
+
+      /* The document-title logotype in the sidebar header carries the accent. */
+      .scalar-app .sidebar-header {
+        letter-spacing: 0.01em;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script>
+      // Served same-origin as the API, so Test Request calls need no proxy and
+      // hit the caller's own mode-scoped key directly. theme:'none' hands all
+      // styling to the Shadway variables above.
+      Scalar.createApiReference('#app', {
+        url: '/openapi.yaml',
+        theme: 'none',
+        layout: 'modern',
+        darkMode: true,
+        hideModels: false,
+        withDefaultFonts: false,
+        defaultHttpClient: { targetKey: 'shell', clientKey: 'curl' },
+        metaData: {
+          title: 'Shadway API Reference',
+          description:
+            'Durable autonomous work, governed by explicit authority.',
+        },
+      })
+    </script>
+  </body>
+</html>

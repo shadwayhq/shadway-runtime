@@ -1,0 +1,6 @@
+# Local environment: real connection strings and secrets. Only .env.example is
+# committed.
+.env
+.env.local
+
+.DS_Store

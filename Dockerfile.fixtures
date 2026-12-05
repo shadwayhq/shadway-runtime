@@ -1,0 +1,8 @@
+# syntax=docker/dockerfile:1
+# Static trap pages for browser evals (evals/browser/fixtures). Served
+# publicly from staging because Steel's cloud browsers cannot reach a
+# developer's localhost. The service answers on two run.app hostnames, which
+# gives the checkout page a genuinely cross-origin card iframe.
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+COPY evals/browser/fixtures/ /usr/share/nginx/html/
+EXPOSE 8080

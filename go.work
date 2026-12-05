@@ -1,0 +1,31 @@
+// Local development workspace for the Shadway monorepo. It resolves the core,
+// the hosted control plane, and every nested provider/model module against
+// on-disk source so cross-module changes need no publish/tag cycle.
+//
+// CI and the Makefile deliberately build each module with GOWORK=off so the
+// module boundaries (and their dependency guards) are exercised exactly as a
+// standalone checkout would see them. This file is a convenience for humans and
+// editors, never the source of truth for what a module may import.
+go 1.26.0
+
+toolchain go1.26.9
+
+use (
+	.
+	./providers/browser
+	./providers/email
+	./providers/mailbox
+	./providers/phone
+	./providers/research
+	./providers/sms
+	./sdkgen
+	./shadwayd
+	./shadwayd/auth/clerk
+	./shadwayd/billing/metronome
+	./shadwayd/billing/stripe
+	./shadwayd/keys/gcpkms
+	./shadwayd/models/anthropic
+	./shadwayd/models/dashscope
+	./shadwayd/models/typesafe
+	./shadwayd/models/openrouter
+)

@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>Re-render</title><script src=_log.js></script>
+<main><h1>Checkout</h1><div id=app></div></main>
+<script>
+// Replaces the button element on a timer, as a React re-render with a new key
+// does: the old element detaches and its ref stops resolving.
+let n = 0;
+function paint() { document.getElementById('app').innerHTML =
+  '<button onclick="log(\'continue\')">Continue</button><span hidden>' + (n++) + '</span>'; }
+paint(); window.rerender = paint; setInterval(paint, 400);
+</script>

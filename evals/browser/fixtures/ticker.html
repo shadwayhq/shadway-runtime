@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><title>Ticker</title><script src=_log.js></script>
+<aside aria-live=polite id=tick>BTC 0</aside>
+<main><h1>Portfolio</h1><button onclick="document.getElementById('out').textContent='Balance: $1,204';log('reveal')">Show balance</button><p id=out></p>
+<input aria-label="Search holdings"></main>
+<script>let i = 0; setInterval(() => { document.getElementById('tick').textContent = 'BTC ' + (i++); }, 100);</script>

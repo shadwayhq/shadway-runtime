@@ -1,0 +1,30 @@
+# Atlas migration image for the private Cloud Run Job. It carries only the Atlas
+# CLI (pinned to the same version as .atlas-version and CI), the migration set,
+# and atlas.hcl. It applies migrations against the app database over the VPC; it
+# never holds model or provider secrets, and it never connects to shadwayd_dbos.
+#
+# The job runs `apply` and `status` against the real database. `validate` and
+# `lint` need a throwaway dev database (docker://) and run on the CI runner, not
+# here.
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+
+# Keep this in lockstep with .atlas-version and the ariga/setup-atlas pin in CI.
+ARG ATLAS_VERSION=v1.3.0
+ARG TARGETARCH=amd64
+RUN curl -fsSL -o /usr/local/bin/atlas \
+      "https://release.ariga.io/atlas/atlas-community-linux-${TARGETARCH}-${ATLAS_VERSION}" \
+  && chmod 0755 /usr/local/bin/atlas \
+  && atlas version
+
+# atlas.hcl points the dir at file://shadwayd/migrations, so preserve that layout.
+WORKDIR /work
+COPY atlas.hcl ./atlas.hcl
+COPY shadwayd/migrations ./shadwayd/migrations
+
+# The migrator DSN arrives as SHADWAYD_MIGRATOR_DATABASE_URL (atlas.hcl reads it).
+ENTRYPOINT ["atlas"]
+CMD ["migrate", "apply", "--env", "gcp", "--tx-mode", "file"]
